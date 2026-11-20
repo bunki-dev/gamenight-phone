@@ -71,6 +71,21 @@
   .ans.dim { opacity: .3; } .ans.pick { border-color: #fff; transform: scale(1.03); }
   .ans.right { box-shadow: 0 0 0 6px var(--lime), 0 0 30px var(--lime); opacity: 1; transform: scale(1.04); } .ans.wrong { opacity: .25; }
   #q-res { min-height: 30px; text-align: center; font-weight: 900; font-size: 22px; margin-top: 8px; }
+  /* army commander (Stick Siege) */
+  #ar-stat { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0 10px; font-weight: 800; }
+  #ar-stat div { flex: 1; background: var(--panel); border-radius: 14px; padding: 8px; text-align: center; }
+  #ar-stat b { display: block; font-size: 24px; color: var(--text); }
+  #ar-stat span { font-size: 12px; color: var(--muted); letter-spacing: 1px; }
+  .ar-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1.3fr 1fr 1fr; gap: 10px; }
+  .ar-btn { border: 0; border-radius: 20px; color: #fff; font: 900 20px/1.2 system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .ar-btn i { font-style: normal; font-size: 34px; line-height: 1; }
+  .ar-btn small { font-size: 12px; font-weight: 700; opacity: .8; }
+  #ar-train { background: linear-gradient(#ffcf3e, #e09a00); color: #2a1900; grid-column: 1 / 3; }
+  #ar-cancel { background: #2a2f5e; }
+  #ar-att { background: #c8283c; } #ar-def { background: #2a6cf0; } #ar-gar { background: #5b4bb8; }
+  .ar-btn.on { box-shadow: 0 0 0 4px #fff, 0 0 26px rgba(255,255,255,.6); transform: scale(1.03); }
+  .ar-btn:active { transform: scale(.96); }
+  #ar-msg { text-align: center; color: var(--muted); font-weight: 700; min-height: 22px; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -145,6 +160,20 @@
     <div class="ans a3" data-i="3"><b>■</b><span>D</span></div>
   </div>
   <div id="q-res"></div>
+</section>
+
+<!-- 6. Army commander (Stick Siege) -->
+<section id="s-army" class="screen">
+  <div class="barSlot"></div>
+  <div id="ar-stat"><div><b id="ar-gold">0</b><span>GOLD</span></div><div><b id="ar-units">0</b><span>ARMY</span></div><div><b id="ar-queue">0</b><span>TRAINING</span></div></div>
+  <div class="ar-grid">
+    <button class="ar-btn" id="ar-train"><i>＋</i>TRAIN UNIT<small id="ar-cost">120 gold</small></button>
+    <button class="ar-btn" id="ar-att"><i>⚔</i>ATTACK</button>
+    <button class="ar-btn" id="ar-def"><i>🛡</i>DEFEND</button>
+    <button class="ar-btn" id="ar-gar"><i>🏰</i>GARRISON</button>
+    <button class="ar-btn" id="ar-cancel"><i>−</i>CANCEL<small>refund last</small></button>
+  </div>
+  <div id="ar-msg"></div>
 </section>
 
 <script>
@@ -376,6 +405,7 @@ var MqttLite = (function () {
     else if (m.t === 'mode') setMode(m.mode, m);
     else if (m.t === 'stream') streamUntil = m.on ? performance.now() + 10000 : 0;
     else if (m.t === 'quiz') quizUpdate(m);
+    else if (m.t === 'army') armyUpdate(m);
     else if (m.t === 'padinfo') { padInfo = m; if (mode === 'pad') drawPad(); }
     else if (m.t === 'buzz') vibrate(m.ms || 30);
     handlers.forEach(h => h(m));
@@ -408,6 +438,7 @@ var MqttLite = (function () {
     if (mo === 'camera') { show('s-cam'); ensureCamera(); }
     else if (mo === 'pad') { show('s-pad'); sizePad(); }
     else if (mo === 'quiz') show('s-quiz');
+    else if (mo === 'army') show('s-army');
     else show('s-lobby');
     if (mo !== 'camera') pauseCamera();
   }
@@ -828,6 +859,19 @@ var MqttLite = (function () {
     document.querySelectorAll('.ans').forEach(a => { a.classList.toggle('pick', a === el); a.classList.toggle('dim', a !== el); });
     send({ t: 'ans', i }); vibrate(30);
   }));
+  // ---- army commander buttons ----
+  [['ar-train', 'train'], ['ar-cancel', 'cancel'], ['ar-att', 'attack'], ['ar-def', 'defend'], ['ar-gar', 'garrison']].forEach(([id, c]) => {
+    $(id).addEventListener('click', () => { send({ t: 'cmd', c }); vibrate(c === 'train' ? 25 : 40); });
+  });
+  function armyUpdate(m) {
+    if (m.gold !== undefined) $('ar-gold').textContent = m.gold;
+    if (m.units !== undefined) $('ar-units').textContent = m.units + (m.cap ? '/' + m.cap : '');
+    if (m.queue !== undefined) $('ar-queue').textContent = m.queue;
+    if (m.cost) $('ar-cost').textContent = m.cost + ' gold';
+    if (m.stance) { $('ar-att').classList.toggle('on', m.stance === 'attack'); $('ar-def').classList.toggle('on', m.stance === 'defend'); $('ar-gar').classList.toggle('on', m.stance === 'garrison'); }
+    if (m.color) document.documentElement.style.setProperty('--me', m.color);
+    if (m.msg !== undefined) $('ar-msg').textContent = m.msg;
+  }
   function quizUpdate(m) {
     if (m.q !== undefined) $('q-text').textContent = m.q;
     if (m.opts) {
