@@ -86,6 +86,21 @@
   .ar-btn.on { box-shadow: 0 0 0 4px #fff, 0 0 26px rgba(255,255,255,.6); transform: scale(1.03); }
   .ar-btn:active { transform: scale(.96); }
   #ar-msg { text-align: center; color: var(--muted); font-weight: 700; min-height: 22px; margin-top: 8px; }
+  /* war map (World Front) */
+  #s-map { padding-left: 8px; padding-right: 8px; }
+  #wm-top { display: flex; gap: 8px; align-items: center; margin: 4px 0 6px; font-weight: 800; }
+  #wm-money { background: var(--panel); border-radius: 12px; padding: 6px 12px; color: #ffd34a; font-size: 18px; }
+  #wm-msg { flex: 1; text-align: right; color: var(--muted); font-size: 14px; min-height: 18px; }
+  #wm-wrap { flex: 1; position: relative; border-radius: 18px; overflow: hidden; background: #1a8fc0; touch-action: none; }
+  #wm-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #wm-help { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 800 14px system-ui; color: #fff; text-shadow: 0 1px 4px #000; pointer-events: none; }
+  .wm-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+  .wm-btn { border: 0; border-radius: 16px; padding: 10px 4px; color: #fff; font: 900 14px/1.15 system-ui; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .wm-btn i { font-style: normal; font-size: 22px; }
+  .wm-btn small { font-size: 11px; font-weight: 700; opacity: .85; }
+  .wm-btn:disabled { opacity: .35; }
+  #wm-rein { background: #23a845; } #wm-fort { background: #6a5acd; } #wm-strike { background: #e0303f; } #wm-stop { background: #2a2f5e; }
+  #wm-strike.on { box-shadow: 0 0 0 3px #fff, 0 0 20px #ff6a6a; }
 </style>
 </head>
 <body>
@@ -174,6 +189,19 @@
     <button class="ar-btn" id="ar-cancel"><i>−</i>CANCEL<small>refund last</small></button>
   </div>
   <div id="ar-msg"></div>
+</section>
+
+<!-- 7. War map (World Front) -->
+<section id="s-map" class="screen">
+  <div class="barSlot"></div>
+  <div id="wm-top"><div id="wm-money">💰 0</div><div id="wm-msg"></div></div>
+  <div id="wm-wrap"><canvas id="wm-cv"></canvas><div id="wm-help">Tap your territory, then a target</div></div>
+  <div class="wm-bar">
+    <button class="wm-btn" id="wm-rein"><i>➕</i>Reinforce<small id="wm-c1">120</small></button>
+    <button class="wm-btn" id="wm-fort"><i>🛡</i>Fortify<small id="wm-c2">250</small></button>
+    <button class="wm-btn" id="wm-strike"><i>✈</i>Airstrike<small id="wm-c3">350</small></button>
+    <button class="wm-btn" id="wm-stop"><i>✋</i>Stop<small>orders</small></button>
+  </div>
 </section>
 
 <script>
@@ -406,6 +434,8 @@ var MqttLite = (function () {
     else if (m.t === 'stream') streamUntil = m.on ? performance.now() + 10000 : 0;
     else if (m.t === 'quiz') quizUpdate(m);
     else if (m.t === 'army') armyUpdate(m);
+    else if (m.t === 'mapinit') wmInit(m);
+    else if (m.t === 'mapstate') wmState(m);
     else if (m.t === 'padinfo') { padInfo = m; if (mode === 'pad') drawPad(); }
     else if (m.t === 'buzz') vibrate(m.ms || 30);
     handlers.forEach(h => h(m));
@@ -439,6 +469,7 @@ var MqttLite = (function () {
     else if (mo === 'pad') { show('s-pad'); sizePad(); }
     else if (mo === 'quiz') show('s-quiz');
     else if (mo === 'army') show('s-army');
+    else if (mo === 'map') { show('s-map'); wmResize(); if (!WM.init) send({ t: 'cmd', c: 'sync' }); }
     else show('s-lobby');
     if (mo !== 'camera') pauseCamera();
   }
@@ -872,6 +903,142 @@ var MqttLite = (function () {
     if (m.color) document.documentElement.style.setProperty('--me', m.color);
     if (m.msg !== undefined) $('ar-msg').textContent = m.msg;
   }
+
+  // ---------------- war map ----------------
+  const WM = { init: null, st: null, sel: -1, strike: false, down: -1, scale: 1, ox: 0, oy: 0, rot: false };
+  const wcv = $('wm-cv'), mapCtx = wcv.getContext('2d');
+  const TYPE_ICON = { capital: '★', city: '🏙', oil: '🛢', tank: '🛡', air: '✈', plain: '' };
+  function wmResize() {
+    const r = $('wm-wrap').getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    wcv.width = Math.max(10, r.width * dpr); wcv.height = Math.max(10, r.height * dpr);
+    wmDraw();
+  }
+  window.addEventListener('resize', () => { if (mode === 'map') wmResize(); });
+  function wmInit(m) { WM.init = m; const me = m.players[m.me]; if (me) document.documentElement.style.setProperty('--me', me[1]); $('wm-c1').textContent = m.cost.reinforce; $('wm-c2').textContent = m.cost.fortify; $('wm-c3').textContent = m.cost.strike; wmDraw(); }
+  function wmState(m) {
+    WM.st = m;
+    if (!WM.init) { send({ t: 'cmd', c: 'sync' }); return; }
+    $('wm-money').textContent = '💰 ' + m.money;
+    $('wm-msg').textContent = m.msg || '';
+    $('wm-strike').disabled = !m.air || m.cd > 0;
+    $('wm-c3').textContent = m.cd > 0 ? 'ready in ' + m.cd + 's' : WM.init.cost.strike;
+    if (WM.sel >= 0 && m.o[WM.sel] !== m.me) WM.sel = -1;
+    wmDraw();
+  }
+  // world -> canvas: fit the map, turning it sideways when that makes it bigger
+  function wmFit() {
+    // fit the territories (not the whole sea) to the screen, turning sideways when that makes them bigger
+    const T = WM.init.ter, pad = 70;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    T.forEach(t => { x0 = Math.min(x0, t[0]); y0 = Math.min(y0, t[1]); x1 = Math.max(x1, t[0]); y1 = Math.max(y1, t[1]); });
+    x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    const W = x1 - x0, H = y1 - y0, cw = wcv.width, ch = wcv.height;
+    const sA = Math.min(cw / W, ch / H), sB = Math.min(cw / H, ch / W);
+    WM.rot = false; WM.scale = sA;   // same orientation as the TV so it's easy to compare
+    const mw = (WM.rot ? H : W) * WM.scale, mh = (WM.rot ? W : H) * WM.scale;
+    WM.bx0 = x0; WM.by1 = y1; WM.by0 = y0;
+    WM.ox = (cw - mw) / 2; WM.oy = (ch - mh) / 2;
+  }
+  function wp(x, y) { return WM.rot ? [WM.ox + (WM.by1 - y) * WM.scale, WM.oy + (x - WM.bx0) * WM.scale] : [WM.ox + (x - WM.bx0) * WM.scale, WM.oy + (y - WM.by0) * WM.scale]; }
+  function canGo(a, b) {
+    if (a === b) return false;
+    const L = WM.init.adj; for (let i = 0; i < L.length; i++) if ((L[i][0] === a && L[i][1] === b) || (L[i][1] === a && L[i][0] === b)) return true;
+    const A = WM.init.ter[a], B = WM.init.ter[b];
+    return A[2] === 'air' && Math.hypot(A[0] - B[0], A[1] - B[1]) <= WM.init.range;
+  }
+  function pcol(owner) { return owner >= 0 && WM.init.players[owner] ? WM.init.players[owner][1] : '#c9ccd2'; }
+  function wmDraw() {
+    const g = mapCtx, cw = wcv.width, ch = wcv.height;
+    g.clearRect(0, 0, cw, ch);
+    const sea = g.createLinearGradient(0, 0, 0, ch); sea.addColorStop(0, '#46c3e0'); sea.addColorStop(1, '#1580b0');
+    g.fillStyle = sea; g.fillRect(0, 0, cw, ch);
+    if (!WM.init) { g.fillStyle = '#fff'; g.font = '700 ' + Math.round(cw / 22) + 'px system-ui'; g.textAlign = 'center'; g.fillText('Loading the map…', cw / 2, ch / 2); return; }
+    wmFit();
+    const st = WM.st, T = WM.init.ter, u = WM.scale, me = st ? st.me : WM.init.me;
+    // land blobs under each territory so it reads like islands
+    T.forEach(t => { const p = wp(t[0], t[1]); g.fillStyle = '#7cc45a'; g.beginPath(); g.arc(p[0], p[1], Math.max(14, t[4] * u * 0.95), 0, 6.283); g.fill(); });
+    T.forEach((t, i) => { if (!st || st.o[i] < 0) return; const p = wp(t[0], t[1]); g.fillStyle = pcol(st.o[i]); g.globalAlpha = 0.35; g.beginPath(); g.arc(p[0], p[1], Math.max(14, t[4] * u * 0.9), 0, 6.283); g.fill(); g.globalAlpha = 1; });
+    // roads and sea lanes
+    WM.init.adj.forEach(l => {
+      const a = wp(T[l[0]][0], T[l[0]][1]), b = wp(T[l[1]][0], T[l[1]][1]);
+      g.lineCap = 'round'; g.setLineDash(l[2] ? [4 * u * 3, 6 * u * 3] : []);
+      g.strokeStyle = l[2] ? 'rgba(255,255,255,0.8)' : '#ead39a'; g.lineWidth = Math.max(3, 9 * u);
+      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]);
+    });
+    // orders
+    if (st) st.ord.forEach(o => {
+      const a = wp(T[o[0]][0], T[o[0]][1]), b = wp(T[o[1]][0], T[o[1]][1]), c = pcol(st.o[o[0]]);
+      g.strokeStyle = c; g.lineWidth = Math.max(4, 10 * u); g.setLineDash([12, 8]); g.lineDashOffset = -(performance.now() / 30) % 20;
+      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]);
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), ex = b[0] - Math.cos(ang) * 30 * u * 2, ey = b[1] - Math.sin(ang) * 30 * u * 2;
+      g.fillStyle = c; g.beginPath(); g.moveTo(ex + Math.cos(ang) * 14, ey + Math.sin(ang) * 14); g.lineTo(ex + Math.cos(ang + 2.5) * 12, ey + Math.sin(ang + 2.5) * 12); g.lineTo(ex + Math.cos(ang - 2.5) * 12, ey + Math.sin(ang - 2.5) * 12); g.closePath(); g.fill();
+    });
+    // marching troops
+    if (st && st.pk) st.pk.forEach(k => {
+      const a = T[k[0]], b = T[k[1]], f = k[2] / 100, p = wp(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
+      g.fillStyle = pcol(k[3]); g.beginPath(); g.arc(p[0], p[1], Math.max(3, 6 * u), 0, 6.283); g.fill();
+    });
+    const dpr = wcv.width / wcv.getBoundingClientRect().width, R = Math.max(15 * dpr, Math.min(24 * dpr, 34 * u));
+    // targets you can reach from the selected territory
+    const sel = WM.sel;
+    if (sel >= 0 || WM.strike) T.forEach((t, i) => {
+      const ok = WM.strike ? (st && !ally(me, st.o[i])) : canGo(sel, i);
+      if (!ok) return;
+      const p = wp(t[0], t[1]), pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
+      g.strokeStyle = WM.strike ? 'rgba(255,90,90,' + (0.5 + pulse * 0.5) + ')' : 'rgba(255,255,255,' + (0.45 + pulse * 0.5) + ')';
+      g.lineWidth = 3 * dpr; g.beginPath(); g.arc(p[0], p[1], R + 6 * dpr + pulse * 3 * dpr, 0, 6.283); g.stroke();
+    });
+    // territories
+    T.forEach((t, i) => {
+      const p = wp(t[0], t[1]), o = st ? st.o[i] : -1, c = pcol(o), mine = o === me;
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(p[0] + 2, p[1] + 4, R, R * 0.8, 0, 0, 6.283); g.fill();
+      g.fillStyle = c; g.beginPath(); g.arc(p[0], p[1], R, 0, 6.283); g.fill();
+      g.lineWidth = mine ? 4 : 2; g.strokeStyle = mine ? '#ffffff' : 'rgba(0,0,0,0.35)'; g.stroke();
+      if (st && st.f[i]) { g.setLineDash([5, 4]); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.arc(p[0], p[1], R + 5, 0, 6.283); g.stroke(); g.setLineDash([]); }
+      if (i === sel) { g.strokeStyle = '#ffe23e'; g.lineWidth = 5; g.beginPath(); g.arc(p[0], p[1], R + 7, 0, 6.283); g.stroke(); }
+      g.fillStyle = o >= 0 ? '#0b1020' : '#3a404c'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '900 ' + Math.round(R * 0.8) + 'px system-ui'; g.fillText(st ? st.n[i] : '', p[0], p[1] + 1);
+      const ic = TYPE_ICON[t[2]];
+      if (ic) { g.font = Math.round(R * 0.75) + 'px system-ui'; g.fillText(ic, p[0] + R * 0.85, p[1] - R * 0.85); }
+    });
+    $('wm-help').textContent = WM.strike ? 'Tap an enemy territory to bomb it' : sel >= 0 ? 'Now tap a highlighted target (or your territory again to cancel)' : (st && !st.alive ? 'You were eliminated – watch the TV' : 'Tap your territory, then a target');
+    $('wm-rein').disabled = sel < 0; $('wm-fort').disabled = sel < 0; $('wm-stop').disabled = sel < 0;
+  }
+  window.GNMap = { WM: WM, wp: wp };
+  function ally(a, b) { if (a < 0 || b < 0) return false; if (a === b) return true; const P = WM.init.players; return P[a][2] >= 0 && P[a][2] === P[b][2]; }
+  setInterval(() => { if (mode === 'map' && (WM.sel >= 0 || WM.strike || (WM.st && WM.st.ord.length))) wmDraw(); }, 80);
+  function wmHit(ev) {
+    if (!WM.init) return -1;
+    const r = wcv.getBoundingClientRect(), dpr = wcv.width / r.width, x = (ev.clientX - r.left) * dpr, y = (ev.clientY - r.top) * dpr;
+    let best = -1, bd = 1e9;
+    WM.init.ter.forEach((t, i) => { const p = wp(t[0], t[1]), d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } });
+    return bd < Math.max(44, 70 * WM.scale) * dpr ? best : -1;
+  }
+  function wmTap(i) {
+    const st = WM.st; if (!st || i < 0 || !st.alive) return;
+    const mine = st.o[i] === st.me;
+    if (WM.strike) { send({ t: 'cmd', c: 'strike', b: i }); WM.strike = false; $('wm-strike').classList.remove('on'); vibrate(40); wmDraw(); return; }
+    if (WM.sel < 0) { if (mine) { WM.sel = i; vibrate(15); } else $('wm-msg').textContent = 'Start from one of your territories'; }
+    else if (WM.sel === i) WM.sel = -1;
+    else if (canGo(WM.sel, i)) { send({ t: 'cmd', c: 'go', a: WM.sel, b: i }); vibrate(30); WM.sel = -1; }
+    else if (mine) WM.sel = i;
+    else $('wm-msg').textContent = 'Too far – pick a highlighted target';
+    wmDraw();
+  }
+  wcv.addEventListener('pointerdown', e => { WM.down = wmHit(e); });
+  wcv.addEventListener('pointerup', e => {
+    const up = wmHit(e), st = WM.st;
+    // drag from your territory to a target also sends troops
+    if (WM.down >= 0 && up >= 0 && up !== WM.down && st && st.o[WM.down] === st.me && !WM.strike) {
+      if (canGo(WM.down, up)) { send({ t: 'cmd', c: 'go', a: WM.down, b: up }); vibrate(30); WM.sel = -1; wmDraw(); }
+      WM.down = -1; return;
+    }
+    WM.down = -1; wmTap(up);
+  });
+  $('wm-rein').onclick = () => { if (WM.sel >= 0) { send({ t: 'cmd', c: 'reinforce', a: WM.sel }); vibrate(25); } };
+  $('wm-fort').onclick = () => { if (WM.sel >= 0) { send({ t: 'cmd', c: 'fortify', a: WM.sel }); vibrate(25); } };
+  $('wm-stop').onclick = () => { if (WM.sel >= 0) { send({ t: 'cmd', c: 'stop', a: WM.sel }); WM.sel = -1; vibrate(25); wmDraw(); } };
+  $('wm-strike').onclick = () => { WM.strike = !WM.strike; WM.sel = -1; $('wm-strike').classList.toggle('on', WM.strike); wmDraw(); };
   function quizUpdate(m) {
     if (m.q !== undefined) $('q-text').textContent = m.q;
     if (m.opts) {
