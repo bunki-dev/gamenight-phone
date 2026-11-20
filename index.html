@@ -94,11 +94,20 @@
   #wm-wrap { flex: 1; position: relative; border-radius: 18px; overflow: hidden; background: #1a8fc0; touch-action: none; }
   #wm-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
   #wm-help { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 800 14px system-ui; color: #fff; text-shadow: 0 1px 4px #000; pointer-events: none; }
-  .wm-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
-  .wm-btn { border: 0; border-radius: 16px; padding: 10px 4px; color: #fff; font: 900 14px/1.15 system-ui; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .wm-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
+  .wm-btn { border: 0; border-radius: 14px; padding: 8px 2px; color: #fff; font: 900 12px/1.15 system-ui; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .wm-btn i { font-style: normal; font-size: 22px; }
   .wm-btn small { font-size: 11px; font-weight: 700; opacity: .85; }
   .wm-btn:disabled { opacity: .35; }
+  #wm-aa { background: #1d7fa8; }
+  #wm-howto { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--panel); color: #fff; font: 900 18px system-ui; }
+  #wm-info { display: none; margin-top: 8px; background: var(--panel); border-radius: 14px; padding: 8px 12px; font-size: 14px; color: var(--muted); }
+  #wm-info.on { display: block; }
+  #wm-info b { font-size: 17px; } #wm-info div { color: var(--text); margin-top: 3px; font-weight: 700; } #wm-info small { display: block; margin-top: 3px; color: #ffd34a; font-weight: 700; }
+  #wm-tut { position: absolute; inset: 0; background: rgba(4,6,20,.82); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 5; }
+  #wm-tut.on { display: flex; }
+  #wm-tut .card { background: var(--panel); border-radius: 20px; padding: 18px; max-width: 420px; }
+  #wm-tut h3 { margin: 0 0 10px; } #wm-tut p { margin: 8px 0; color: var(--text); line-height: 1.35; } #wm-tut button { width: 100%; margin-top: 10px; }
   #wm-rein { background: #23a845; } #wm-fort { background: #6a5acd; } #wm-strike { background: #e0303f; } #wm-stop { background: #2a2f5e; }
   #wm-strike.on { box-shadow: 0 0 0 3px #fff, 0 0 20px #ff6a6a; }
 </style>
@@ -194,14 +203,24 @@
 <!-- 7. War map (World Front) -->
 <section id="s-map" class="screen">
   <div class="barSlot"></div>
-  <div id="wm-top"><div id="wm-money">💰 0</div><div id="wm-msg"></div></div>
-  <div id="wm-wrap"><canvas id="wm-cv"></canvas><div id="wm-help">Tap your territory, then a target</div></div>
+  <div id="wm-top"><div id="wm-money">💰 0</div><div id="wm-msg"></div><button id="wm-howto">?</button></div>
+  <div id="wm-wrap"><canvas id="wm-cv"></canvas><div id="wm-help">Tap one of YOUR glowing territories</div></div>
+  <div id="wm-info"></div>
   <div class="wm-bar">
-    <button class="wm-btn" id="wm-rein"><i>➕</i>Reinforce<small id="wm-c1">120</small></button>
-    <button class="wm-btn" id="wm-fort"><i>🛡</i>Fortify<small id="wm-c2">250</small></button>
+    <button class="wm-btn" id="wm-rein"><i>➕</i>+20 troops<small id="wm-c1">120</small></button>
+    <button class="wm-btn" id="wm-fort"><i>🧱</i>Fortify<small id="wm-c2">250</small></button>
+    <button class="wm-btn" id="wm-aa"><i>🛡</i>Air defence<small id="wm-c4">220</small></button>
     <button class="wm-btn" id="wm-strike"><i>✈</i>Airstrike<small id="wm-c3">350</small></button>
-    <button class="wm-btn" id="wm-stop"><i>✋</i>Stop<small>orders</small></button>
+    <button class="wm-btn" id="wm-stop"><i>✋</i>Stop<small>march</small></button>
   </div>
+  <div id="wm-tut"><div class="card">
+    <h3>How to play World Front</h3>
+    <p><b>1.</b> Tap one of <b>your</b> territories (white ring).</p>
+    <p><b>2.</b> Tap a <b>glowing</b> neighbour. Troops keep marching along the road (arrows show the direction) until it's yours. Tap your territory and <b>✋ Stop</b> to cancel.</p>
+    <p><b>3.</b> Territories earn money: 🏙 city +3/s, 🛢 oil +5/s. Spend it on <b>+20 troops</b>, <b>🧱 Fortify</b> (60% harder to capture) or <b>🛡 Air defence</b> (shoots down planes nearby).</p>
+    <p><b>4.</b> 🪖 Tank base: all your attacks +30%. ✈ Air base: fly troops anywhere within range and launch <b>airstrikes</b>.</p>
+    <button id="wm-tut-ok" class="pink">Got it</button>
+  </div></div>
 </section>
 
 <script>
@@ -469,7 +488,7 @@ var MqttLite = (function () {
     else if (mo === 'pad') { show('s-pad'); sizePad(); }
     else if (mo === 'quiz') show('s-quiz');
     else if (mo === 'army') show('s-army');
-    else if (mo === 'map') { show('s-map'); wmResize(); if (!WM.init) send({ t: 'cmd', c: 'sync' }); }
+    else if (mo === 'map') { show('s-map'); wmResize(); if (!WM.init) send({ t: 'cmd', c: 'sync' }); if (!WM.raf) wmLoop(); }
     else show('s-lobby');
     if (mo !== 'camera') pauseCamera();
   }
@@ -905,140 +924,189 @@ var MqttLite = (function () {
   }
 
   // ---------------- war map ----------------
-  const WM = { init: null, st: null, sel: -1, strike: false, down: -1, scale: 1, ox: 0, oy: 0, rot: false };
+  const WM = { init: null, st: null, stAt: 0, sel: -1, info: -1, strike: false, down: -1, scale: 1, ox: 0, oy: 0, pending: null, raf: 0 };
   const wcv = $('wm-cv'), mapCtx = wcv.getContext('2d');
-  const TYPE_ICON = { capital: '★', city: '🏙', oil: '🛢', tank: '🛡', air: '✈', plain: '' };
+  const TYPE_ICON = { capital: '★', city: '🏙', oil: '🛢', tank: '🪖', air: '✈', plain: '' };
+  const TYPE_NAME = { capital: 'Capital', city: 'City', oil: 'Oil field', tank: 'Tank base', air: 'Air base', plain: 'Territory' };
   function wmResize() {
     const r = $('wm-wrap').getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     wcv.width = Math.max(10, r.width * dpr); wcv.height = Math.max(10, r.height * dpr);
-    wmDraw();
+    wmLoop();
   }
   window.addEventListener('resize', () => { if (mode === 'map') wmResize(); });
-  function wmInit(m) { WM.init = m; const me = m.players[m.me]; if (me) document.documentElement.style.setProperty('--me', me[1]); $('wm-c1').textContent = m.cost.reinforce; $('wm-c2').textContent = m.cost.fortify; $('wm-c3').textContent = m.cost.strike; wmDraw(); }
+  function wmInit(m) {
+    WM.init = m; const me = m.players[m.me];
+    if (me) document.documentElement.style.setProperty('--me', me[1]);
+    $('wm-c1').textContent = m.cost.reinforce; $('wm-c2').textContent = m.cost.fortify; $('wm-c3').textContent = m.cost.strike; $('wm-c4').textContent = m.cost.aa;
+    if (!store.get('wmTut', '')) $('wm-tut').classList.add('on');
+    wmLoop();
+  }
+  $('wm-tut-ok').onclick = () => { $('wm-tut').classList.remove('on'); store.set('wmTut', '1'); };
+  $('wm-howto').onclick = () => $('wm-tut').classList.add('on');
   function wmState(m) {
-    WM.st = m;
+    WM.st = m; WM.stAt = performance.now();
     if (!WM.init) { send({ t: 'cmd', c: 'sync' }); return; }
+    if (WM.pending && (performance.now() - WM.pending.t > 1500 || m.ord.some(o => o[0] === WM.pending.a && o[1] === WM.pending.b))) WM.pending = null;
     $('wm-money').textContent = '💰 ' + m.money;
     $('wm-msg').textContent = m.msg || '';
     $('wm-strike').disabled = !m.air || m.cd > 0;
-    $('wm-c3').textContent = m.cd > 0 ? 'ready in ' + m.cd + 's' : WM.init.cost.strike;
+    $('wm-c3').textContent = !m.air ? 'need air base' : m.cd > 0 ? m.cd + 's' : WM.init.cost.strike;
     if (WM.sel >= 0 && m.o[WM.sel] !== m.me) WM.sel = -1;
-    wmDraw();
+    wmPanel();
   }
-  // world -> canvas: fit the map, turning it sideways when that makes it bigger
+  // fit the territories to the screen (same orientation as the TV)
   function wmFit() {
-    // fit the territories (not the whole sea) to the screen, turning sideways when that makes them bigger
     const T = WM.init.ter, pad = 70;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     T.forEach(t => { x0 = Math.min(x0, t[0]); y0 = Math.min(y0, t[1]); x1 = Math.max(x1, t[0]); y1 = Math.max(y1, t[1]); });
     x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
-    const W = x1 - x0, H = y1 - y0, cw = wcv.width, ch = wcv.height;
-    const sA = Math.min(cw / W, ch / H), sB = Math.min(cw / H, ch / W);
-    WM.rot = false; WM.scale = sA;   // same orientation as the TV so it's easy to compare
-    const mw = (WM.rot ? H : W) * WM.scale, mh = (WM.rot ? W : H) * WM.scale;
-    WM.bx0 = x0; WM.by1 = y1; WM.by0 = y0;
-    WM.ox = (cw - mw) / 2; WM.oy = (ch - mh) / 2;
+    const cw = wcv.width, ch = wcv.height;
+    WM.scale = Math.min(cw / (x1 - x0), ch / (y1 - y0));
+    WM.ox = (cw - (x1 - x0) * WM.scale) / 2 - x0 * WM.scale; WM.oy = (ch - (y1 - y0) * WM.scale) / 2 - y0 * WM.scale;
   }
-  function wp(x, y) { return WM.rot ? [WM.ox + (WM.by1 - y) * WM.scale, WM.oy + (x - WM.bx0) * WM.scale] : [WM.ox + (x - WM.bx0) * WM.scale, WM.oy + (y - WM.by0) * WM.scale]; }
+  function wp(x, y) { return [WM.ox + x * WM.scale, WM.oy + y * WM.scale]; }
+  function routes(a) { const out = []; WM.init.adj.forEach(l => { if (l[0] === a) out.push([l[1], l[2]]); else if (l[1] === a) out.push([l[0], l[2]]); }); return out; }
   function canGo(a, b) {
-    if (a === b) return false;
-    const L = WM.init.adj; for (let i = 0; i < L.length; i++) if ((L[i][0] === a && L[i][1] === b) || (L[i][1] === a && L[i][0] === b)) return true;
+    if (a === b || a < 0) return false;
+    if (routes(a).some(r => r[0] === b)) return true;
     const A = WM.init.ter[a], B = WM.init.ter[b];
     return A[2] === 'air' && Math.hypot(A[0] - B[0], A[1] - B[1]) <= WM.init.range;
   }
   function pcol(owner) { return owner >= 0 && WM.init.players[owner] ? WM.init.players[owner][1] : '#c9ccd2'; }
+  function ally(a, b) { if (a < 0 || b < 0) return false; if (a === b) return true; const P = WM.init.players; return P[a][2] >= 0 && P[a][2] === P[b][2]; }
+  function arrowHead(g, x, y, ang, sz, col) {
+    g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = col; g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = sz * 0.18;
+    g.beginPath(); g.moveTo(sz, 0); g.lineTo(-sz * 0.7, -sz * 0.75); g.lineTo(-sz * 0.3, 0); g.lineTo(-sz * 0.7, sz * 0.75); g.closePath(); g.fill(); g.stroke(); g.restore();
+  }
   function wmDraw() {
-    const g = mapCtx, cw = wcv.width, ch = wcv.height;
+    const g = mapCtx, cw = wcv.width, ch = wcv.height, now = performance.now();
     g.clearRect(0, 0, cw, ch);
     const sea = g.createLinearGradient(0, 0, 0, ch); sea.addColorStop(0, '#46c3e0'); sea.addColorStop(1, '#1580b0');
     g.fillStyle = sea; g.fillRect(0, 0, cw, ch);
     if (!WM.init) { g.fillStyle = '#fff'; g.font = '700 ' + Math.round(cw / 22) + 'px system-ui'; g.textAlign = 'center'; g.fillText('Loading the map…', cw / 2, ch / 2); return; }
     wmFit();
-    const st = WM.st, T = WM.init.ter, u = WM.scale, me = st ? st.me : WM.init.me;
-    // land blobs under each territory so it reads like islands
-    T.forEach(t => { const p = wp(t[0], t[1]); g.fillStyle = '#7cc45a'; g.beginPath(); g.arc(p[0], p[1], Math.max(14, t[4] * u * 0.95), 0, 6.283); g.fill(); });
-    T.forEach((t, i) => { if (!st || st.o[i] < 0) return; const p = wp(t[0], t[1]); g.fillStyle = pcol(st.o[i]); g.globalAlpha = 0.35; g.beginPath(); g.arc(p[0], p[1], Math.max(14, t[4] * u * 0.9), 0, 6.283); g.fill(); g.globalAlpha = 1; });
-    // roads and sea lanes
+    const st = WM.st, T = WM.init.ter, u = WM.scale, me = st ? st.me : WM.init.me, sel = WM.sel;
+    const dpr = wcv.width / wcv.getBoundingClientRect().width, R = Math.max(15 * dpr, Math.min(23 * dpr, 32 * u));
+    const sinceState = (now - WM.stAt) / 1000;
+    // land
+    T.forEach(t => { const p = wp(t[0], t[1]); g.fillStyle = '#e9d59b'; g.beginPath(); g.arc(p[0], p[1], Math.max(R * 1.6, t[4] * u * 1.02), 0, 6.283); g.fill(); });
+    T.forEach(t => { const p = wp(t[0], t[1]); g.fillStyle = '#7cc45a'; g.beginPath(); g.arc(p[0], p[1], Math.max(R * 1.45, t[4] * u * 0.92), 0, 6.283); g.fill(); });
+    T.forEach((t, i) => { if (!st || st.o[i] < 0) return; const p = wp(t[0], t[1]); g.fillStyle = pcol(st.o[i]); g.globalAlpha = 0.33; g.beginPath(); g.arc(p[0], p[1], Math.max(R * 1.4, t[4] * u * 0.88), 0, 6.283); g.fill(); g.globalAlpha = 1; });
+    // air defence umbrellas
+    if (st) T.forEach((t, i) => { if (!(st.f[i] & 2)) return; const p = wp(t[0], t[1]); g.strokeStyle = 'rgba(159,231,255,0.7)'; g.setLineDash([4 * dpr, 4 * dpr]); g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(p[0], p[1], WM.init.aaRange * u, 0, 6.283); g.stroke(); g.setLineDash([]); });
+    // roads: the selected territory's routes glow
+    const selRoutes = sel >= 0 ? routes(sel).map(r => r[0]) : [];
     WM.init.adj.forEach(l => {
       const a = wp(T[l[0]][0], T[l[0]][1]), b = wp(T[l[1]][0], T[l[1]][1]);
-      g.lineCap = 'round'; g.setLineDash(l[2] ? [4 * u * 3, 6 * u * 3] : []);
-      g.strokeStyle = l[2] ? 'rgba(255,255,255,0.8)' : '#ead39a'; g.lineWidth = Math.max(3, 9 * u);
-      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]);
+      const hot = sel >= 0 && (l[0] === sel || l[1] === sel), dim = sel >= 0 && !hot;
+      g.lineCap = 'round'; g.setLineDash(l[2] ? [7 * dpr, 7 * dpr] : []);
+      if (hot) { g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 9 * dpr; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+      g.strokeStyle = l[2] ? 'rgba(255,255,255,' + (dim ? 0.35 : 0.85) + ')' : (dim ? 'rgba(234,211,154,0.45)' : '#ead39a');
+      g.lineWidth = (hot ? 5 : 4) * dpr; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]);
     });
-    // orders
-    if (st) st.ord.forEach(o => {
-      const a = wp(T[o[0]][0], T[o[0]][1]), b = wp(T[o[1]][0], T[o[1]][1]), c = pcol(st.o[o[0]]);
-      g.strokeStyle = c; g.lineWidth = Math.max(4, 10 * u); g.setLineDash([12, 8]); g.lineDashOffset = -(performance.now() / 30) % 20;
-      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]);
-      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), ex = b[0] - Math.cos(ang) * 30 * u * 2, ey = b[1] - Math.sin(ang) * 30 * u * 2;
-      g.fillStyle = c; g.beginPath(); g.moveTo(ex + Math.cos(ang) * 14, ey + Math.sin(ang) * 14); g.lineTo(ex + Math.cos(ang + 2.5) * 12, ey + Math.sin(ang + 2.5) * 12); g.lineTo(ex + Math.cos(ang - 2.5) * 12, ey + Math.sin(ang - 2.5) * 12); g.closePath(); g.fill();
+    // orders: bold moving arrows from the source to the target
+    const ords = st ? st.ord.slice() : [];
+    if (WM.pending && !ords.some(o => o[0] === WM.pending.a)) ords.push([WM.pending.a, WM.pending.b]);
+    ords.forEach(o => {
+      const a = wp(T[o[0]][0], T[o[0]][1]), b = wp(T[o[1]][0], T[o[1]][1]), c = pcol(st ? st.o[o[0]] : me);
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      g.strokeStyle = c; g.globalAlpha = 0.55; g.lineWidth = 6 * dpr; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.globalAlpha = 1;
+      const n = Math.max(2, Math.floor(len / (22 * dpr)));
+      for (let k = 0; k < n; k++) {
+        const f = ((k + (now / 600) % 1) / n);
+        if (f * len < R || (1 - f) * len < R * 1.2) continue;
+        arrowHead(g, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, ang, 7 * dpr, c);
+      }
+      arrowHead(g, b[0] - Math.cos(ang) * (R + 12 * dpr), b[1] - Math.sin(ang) * (R + 12 * dpr), ang, 12 * dpr, c);
     });
-    // marching troops
+    // marching troops: arrow markers pointing where they're going, moved smoothly between updates
     if (st && st.pk) st.pk.forEach(k => {
-      const a = T[k[0]], b = T[k[1]], f = k[2] / 100, p = wp(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
-      g.fillStyle = pcol(k[3]); g.beginPath(); g.arc(p[0], p[1], Math.max(3, 6 * u), 0, 6.283); g.fill();
+      const a = T[k[0]], b = T[k[1]], f = Math.min(1, k[2] / 1000 + (k[4] || 0) / 1000 * sinceState);
+      const p = wp(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      arrowHead(g, p[0], p[1], ang, (k[5] ? 8 : 6) * dpr, pcol(k[3]));
     });
-    const dpr = wcv.width / wcv.getBoundingClientRect().width, R = Math.max(15 * dpr, Math.min(24 * dpr, 34 * u));
-    // targets you can reach from the selected territory
-    const sel = WM.sel;
+    // targets reachable from the selection
     if (sel >= 0 || WM.strike) T.forEach((t, i) => {
       const ok = WM.strike ? (st && !ally(me, st.o[i])) : canGo(sel, i);
       if (!ok) return;
-      const p = wp(t[0], t[1]), pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
-      g.strokeStyle = WM.strike ? 'rgba(255,90,90,' + (0.5 + pulse * 0.5) + ')' : 'rgba(255,255,255,' + (0.45 + pulse * 0.5) + ')';
-      g.lineWidth = 3 * dpr; g.beginPath(); g.arc(p[0], p[1], R + 6 * dpr + pulse * 3 * dpr, 0, 6.283); g.stroke();
+      const p = wp(t[0], t[1]), pulse = 0.5 + 0.5 * Math.sin(now / 180);
+      g.strokeStyle = WM.strike ? 'rgba(255,90,90,' + (0.5 + pulse * 0.5) + ')' : 'rgba(255,255,255,' + (0.5 + pulse * 0.5) + ')';
+      g.lineWidth = 3.5 * dpr; g.beginPath(); g.arc(p[0], p[1], R + 7 * dpr + pulse * 3 * dpr, 0, 6.283); g.stroke();
     });
     // territories
     T.forEach((t, i) => {
-      const p = wp(t[0], t[1]), o = st ? st.o[i] : -1, c = pcol(o), mine = o === me;
-      g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(p[0] + 2, p[1] + 4, R, R * 0.8, 0, 0, 6.283); g.fill();
+      const p = wp(t[0], t[1]), o = st ? st.o[i] : -1, c = pcol(o), mine = o === me, friend = !mine && st && ally(me, o);
+      g.fillStyle = 'rgba(0,0,0,0.28)'; g.beginPath(); g.ellipse(p[0] + 2 * dpr, p[1] + 4 * dpr, R, R * 0.8, 0, 0, 6.283); g.fill();
       g.fillStyle = c; g.beginPath(); g.arc(p[0], p[1], R, 0, 6.283); g.fill();
-      g.lineWidth = mine ? 4 : 2; g.strokeStyle = mine ? '#ffffff' : 'rgba(0,0,0,0.35)'; g.stroke();
-      if (st && st.f[i]) { g.setLineDash([5, 4]); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.arc(p[0], p[1], R + 5, 0, 6.283); g.stroke(); g.setLineDash([]); }
-      if (i === sel) { g.strokeStyle = '#ffe23e'; g.lineWidth = 5; g.beginPath(); g.arc(p[0], p[1], R + 7, 0, 6.283); g.stroke(); }
+      g.lineWidth = (mine ? 4 : 2) * dpr; g.strokeStyle = mine ? '#ffffff' : friend ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.35)'; g.stroke();
+      if (st && (st.f[i] & 1)) { g.setLineDash([5 * dpr, 4 * dpr]); g.strokeStyle = '#fff'; g.lineWidth = 2.5 * dpr; g.beginPath(); g.arc(p[0], p[1], R + 5 * dpr, 0, 6.283); g.stroke(); g.setLineDash([]); }
+      if (i === sel) { g.strokeStyle = '#ffe23e'; g.lineWidth = 5 * dpr; g.beginPath(); g.arc(p[0], p[1], R + 7 * dpr, 0, 6.283); g.stroke(); }
+      if (i === WM.info && i !== sel) { g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 2 * dpr; g.setLineDash([3 * dpr, 3 * dpr]); g.beginPath(); g.arc(p[0], p[1], R + 6 * dpr, 0, 6.283); g.stroke(); g.setLineDash([]); }
       g.fillStyle = o >= 0 ? '#0b1020' : '#3a404c'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = '900 ' + Math.round(R * 0.8) + 'px system-ui'; g.fillText(st ? st.n[i] : '', p[0], p[1] + 1);
+      g.font = '900 ' + Math.round(R * 0.82) + 'px system-ui'; g.fillText(st ? st.n[i] : '', p[0], p[1] + 1);
       const ic = TYPE_ICON[t[2]];
-      if (ic) { g.font = Math.round(R * 0.75) + 'px system-ui'; g.fillText(ic, p[0] + R * 0.85, p[1] - R * 0.85); }
+      if (ic) { g.font = Math.round(R * 0.78) + 'px system-ui'; g.fillText(ic, p[0] + R * 0.9, p[1] - R * 0.85); }
+      if (st && (st.f[i] & 2)) { g.font = Math.round(R * 0.62) + 'px system-ui'; g.fillText('🛡', p[0] - R * 0.95, p[1] - R * 0.8); }
+      if (mine && !sel && !WM.strike && st && st.ord.every(o2 => o2[0] !== i)) { g.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.35 * Math.sin(now / 300 + i)) + ')'; g.beginPath(); g.arc(p[0], p[1], R + 3 * dpr, 0, 6.283); g.lineWidth = 2 * dpr; g.strokeStyle = g.fillStyle; g.stroke(); }
     });
-    $('wm-help').textContent = WM.strike ? 'Tap an enemy territory to bomb it' : sel >= 0 ? 'Now tap a highlighted target (or your territory again to cancel)' : (st && !st.alive ? 'You were eliminated – watch the TV' : 'Tap your territory, then a target');
-    $('wm-rein').disabled = sel < 0; $('wm-fort').disabled = sel < 0; $('wm-stop').disabled = sel < 0;
   }
-  window.GNMap = { WM: WM, wp: wp };
-  function ally(a, b) { if (a < 0 || b < 0) return false; if (a === b) return true; const P = WM.init.players; return P[a][2] >= 0 && P[a][2] === P[b][2]; }
-  setInterval(() => { if (mode === 'map' && (WM.sel >= 0 || WM.strike || (WM.st && WM.st.ord.length))) wmDraw(); }, 80);
+  // the info card + help line under the map
+  function wmPanel() {
+    const st = WM.st, init = WM.init; if (!init) return;
+    const i = WM.sel >= 0 ? WM.sel : WM.info, sel = WM.sel;
+    if (i >= 0 && st) {
+      const t = init.ter[i], o = st.o[i], gr = init.grow[t[2]] || [0, 0], n = routes(i), sea = n.filter(r => r[1]).length;
+      const who = o < 0 ? 'Neutral' : o === st.me ? 'Yours' : ally(st.me, o) ? 'Team-mate ' + init.players[o][0] : init.players[o][0];
+      $('wm-info').innerHTML = '<b style="color:' + pcol(o) + '">' + (TYPE_ICON[t[2]] ? TYPE_ICON[t[2]] + ' ' : '') + t[3] + '</b> <span>' + TYPE_NAME[t[2]] + ' · ' + who + '</span>' +
+        '<div>⚔ ' + st.n[i] + ' troops · 💰 +' + gr[1] + '/s · ' + n.length + ' route' + (n.length === 1 ? '' : 's') + (sea ? ' (' + sea + ' by sea)' : '') + (t[2] === 'air' ? ' + flights' : '') +
+        ((st.f[i] & 1) ? ' · 🧱 fortified' : '') + ((st.f[i] & 2) ? ' · 🛡 air defence' : '') + '</div><small>' + (init.perks[t[2]] || '') + '</small>';
+      $('wm-info').classList.add('on');
+    } else $('wm-info').classList.remove('on');
+    $('wm-help').textContent = WM.strike ? '✈ Tap an enemy territory to bomb it' : sel >= 0 ? '① Selected – now tap a glowing target (tap it again to deselect)' : (st && !st.alive ? 'You were eliminated – watch the TV' : '① Tap one of YOUR glowing territories');
+    const mine = sel >= 0;
+    ['wm-rein', 'wm-fort', 'wm-aa', 'wm-stop'].forEach(id => $(id).disabled = !mine);
+    $('wm-stop').disabled = !mine || !(st && st.ord.some(o => o[0] === sel));
+  }
+  function wmLoop() {
+    if (mode !== 'map') { WM.raf = 0; return; }
+    wmDraw();
+    WM.raf = requestAnimationFrame(wmLoop);
+  }
   function wmHit(ev) {
     if (!WM.init) return -1;
     const r = wcv.getBoundingClientRect(), dpr = wcv.width / r.width, x = (ev.clientX - r.left) * dpr, y = (ev.clientY - r.top) * dpr;
     let best = -1, bd = 1e9;
     WM.init.ter.forEach((t, i) => { const p = wp(t[0], t[1]), d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } });
-    return bd < Math.max(44, 70 * WM.scale) * dpr ? best : -1;
+    return bd < 46 * dpr ? best : -1;
   }
+  function wmOrder(a, b) { send({ t: 'cmd', c: 'go', a, b }); WM.pending = { a, b, t: performance.now() }; vibrate(30); WM.sel = -1; WM.info = b; }
   function wmTap(i) {
-    const st = WM.st; if (!st || i < 0 || !st.alive) return;
+    const st = WM.st; if (!st || !st.alive) return;
+    if (i < 0) { WM.sel = -1; WM.info = -1; wmPanel(); return; }
     const mine = st.o[i] === st.me;
-    if (WM.strike) { send({ t: 'cmd', c: 'strike', b: i }); WM.strike = false; $('wm-strike').classList.remove('on'); vibrate(40); wmDraw(); return; }
-    if (WM.sel < 0) { if (mine) { WM.sel = i; vibrate(15); } else $('wm-msg').textContent = 'Start from one of your territories'; }
-    else if (WM.sel === i) WM.sel = -1;
-    else if (canGo(WM.sel, i)) { send({ t: 'cmd', c: 'go', a: WM.sel, b: i }); vibrate(30); WM.sel = -1; }
-    else if (mine) WM.sel = i;
-    else $('wm-msg').textContent = 'Too far – pick a highlighted target';
-    wmDraw();
+    if (WM.strike) { send({ t: 'cmd', c: 'strike', b: i }); WM.strike = false; $('wm-strike').classList.remove('on'); vibrate(40); wmPanel(); return; }
+    if (WM.sel < 0) { if (mine) { WM.sel = i; vibrate(15); } WM.info = i; }
+    else if (WM.sel === i) { WM.sel = -1; WM.info = i; }
+    else if (canGo(WM.sel, i)) wmOrder(WM.sel, i);
+    else if (mine) { WM.sel = i; WM.info = i; }
+    else { WM.info = i; $('wm-msg').textContent = 'Not connected – pick a glowing target'; }
+    wmPanel();
   }
   wcv.addEventListener('pointerdown', e => { WM.down = wmHit(e); });
   wcv.addEventListener('pointerup', e => {
     const up = wmHit(e), st = WM.st;
-    // drag from your territory to a target also sends troops
     if (WM.down >= 0 && up >= 0 && up !== WM.down && st && st.o[WM.down] === st.me && !WM.strike) {
-      if (canGo(WM.down, up)) { send({ t: 'cmd', c: 'go', a: WM.down, b: up }); vibrate(30); WM.sel = -1; wmDraw(); }
+      if (canGo(WM.down, up)) { wmOrder(WM.down, up); wmPanel(); }
       WM.down = -1; return;
     }
     WM.down = -1; wmTap(up);
   });
   $('wm-rein').onclick = () => { if (WM.sel >= 0) { send({ t: 'cmd', c: 'reinforce', a: WM.sel }); vibrate(25); } };
   $('wm-fort').onclick = () => { if (WM.sel >= 0) { send({ t: 'cmd', c: 'fortify', a: WM.sel }); vibrate(25); } };
-  $('wm-stop').onclick = () => { if (WM.sel >= 0) { send({ t: 'cmd', c: 'stop', a: WM.sel }); WM.sel = -1; vibrate(25); wmDraw(); } };
-  $('wm-strike').onclick = () => { WM.strike = !WM.strike; WM.sel = -1; $('wm-strike').classList.toggle('on', WM.strike); wmDraw(); };
+  $('wm-aa').onclick = () => { if (WM.sel >= 0) { send({ t: 'cmd', c: 'aa', a: WM.sel }); vibrate(25); } };
+  $('wm-stop').onclick = () => { if (WM.sel >= 0) { send({ t: 'cmd', c: 'stop', a: WM.sel }); WM.pending = null; WM.sel = -1; vibrate(25); wmPanel(); } };
+  $('wm-strike').onclick = () => { WM.strike = !WM.strike; WM.sel = -1; $('wm-strike').classList.toggle('on', WM.strike); wmPanel(); };
+  window.GNMap = { WM: WM, wp: wp };
   function quizUpdate(m) {
     if (m.q !== undefined) $('q-text').textContent = m.q;
     if (m.opts) {
